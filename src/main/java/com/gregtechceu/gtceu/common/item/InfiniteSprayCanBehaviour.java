@@ -154,7 +154,7 @@ public class InfiniteSprayCanBehaviour implements IItemUIFactory, IDurabilityBar
     @Nullable
     @Override
     public IntIntPair getDurabilityColorsForDisplay(ItemStack itemStack) {
-        int color = slotColor(getColorSlot(itemStack));
+        int color = 0xFF000000 | slotColor(getColorSlot(itemStack));
         return IntIntPair.of(color, color);
     }
 

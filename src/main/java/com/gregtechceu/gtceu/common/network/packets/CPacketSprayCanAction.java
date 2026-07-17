@@ -24,29 +24,41 @@ public class CPacketSprayCanAction implements IPacket {
 
     private byte action;
     private boolean mainHand;
+    /** Cycle direction: +1 forward, -1 reverse (shift+left). Ignored for OPEN_GUI. */
+    private byte direction = 1;
 
     public CPacketSprayCanAction() {}
 
     public CPacketSprayCanAction(byte action, InteractionHand hand) {
+        this(action, hand, 1);
+    }
+
+    public CPacketSprayCanAction(byte action, InteractionHand hand, int direction) {
         this.action = action;
         this.mainHand = hand == InteractionHand.MAIN_HAND;
+        this.direction = (byte) (direction < 0 ? -1 : 1);
     }
 
     @Override
     public void encode(FriendlyByteBuf buf) {
         buf.writeByte(action);
         buf.writeBoolean(mainHand);
+        buf.writeByte(direction);
     }
 
     @Override
     public void decode(FriendlyByteBuf buf) {
         this.action = buf.readByte();
         this.mainHand = buf.readBoolean();
+        this.direction = buf.readByte() < 0 ? (byte) -1 : (byte) 1;
     }
 
     @Override
     public void execute(IHandlerContext handler) {
         if (!(handler.getPlayer() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (player.isSpectator() || !player.isAlive()) {
             return;
         }
         InteractionHand hand = mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
@@ -55,7 +67,7 @@ public class CPacketSprayCanAction implements IPacket {
             return;
         }
         if (action == ACTION_CYCLE) {
-            InfiniteSprayCanBehaviour.cycle(stack, 1);
+            InfiniteSprayCanBehaviour.cycle(stack, direction);
         } else if (action == ACTION_OPEN_GUI) {
             HeldItemUIFactory.INSTANCE.openUI(player, hand);
         }

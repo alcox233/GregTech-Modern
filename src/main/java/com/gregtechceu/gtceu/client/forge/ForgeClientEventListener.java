@@ -7,6 +7,7 @@ import com.gregtechceu.gtceu.client.renderer.BlockHighlightRenderer;
 import com.gregtechceu.gtceu.client.renderer.MultiblockInWorldPreviewRenderer;
 import com.gregtechceu.gtceu.client.util.TooltipHelper;
 import com.gregtechceu.gtceu.common.data.GTItems;
+import com.gregtechceu.gtceu.common.item.InfiniteSprayCanBehaviour;
 import com.gregtechceu.gtceu.common.network.GTNetwork;
 import com.gregtechceu.gtceu.common.network.packets.CPacketSprayCanAction;
 import com.gregtechceu.gtceu.integration.map.ClientCacheManager;
@@ -14,6 +15,7 @@ import com.gregtechceu.gtceu.integration.map.ClientCacheManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -90,19 +92,23 @@ public class ForgeClientEventListener {
             return;
         }
 
-        InteractionHand hand;
-        if (player.getMainHandItem().is(GTItems.INFINITE_SPRAY_CAN.get())) {
-            hand = InteractionHand.MAIN_HAND;
-        } else if (player.getOffhandItem().is(GTItems.INFINITE_SPRAY_CAN.get())) {
-            hand = InteractionHand.OFF_HAND;
-        } else {
+        // Only intercept when main hand holds the can so offhand does not block mining.
+        ItemStack main = player.getMainHandItem();
+        if (!main.is(GTItems.INFINITE_SPRAY_CAN.get())) {
             return;
         }
+        InteractionHand hand = InteractionHand.MAIN_HAND;
 
         // intercept the mouse so left click does not mine and middle click does not pick the block
         event.setCanceled(true);
-        byte action = button == InputConstants.MOUSE_BUTTON_LEFT ?
-                CPacketSprayCanAction.ACTION_CYCLE : CPacketSprayCanAction.ACTION_OPEN_GUI;
-        GTNetwork.NETWORK.sendToServer(new CPacketSprayCanAction(action, hand));
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            int direction = player.isShiftKeyDown() ? -1 : 1;
+            InfiniteSprayCanBehaviour.cycle(main, direction);
+            GTNetwork.NETWORK.sendToServer(
+                    new CPacketSprayCanAction(CPacketSprayCanAction.ACTION_CYCLE, hand, direction));
+        } else {
+            GTNetwork.NETWORK.sendToServer(
+                    new CPacketSprayCanAction(CPacketSprayCanAction.ACTION_OPEN_GUI, hand));
+        }
     }
 }
